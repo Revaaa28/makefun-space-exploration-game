@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>STARFALL VOYAGE — a space exploration game</title>
+<link rel="stylesheet" href="css/main.css">
+<script>
+  window.__pageErrors = [];
+  window.addEventListener('error', function (e) { window.__pageErrors.push(String(e.message || e.error)); });
+</script>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand">STARFALL VOYAGE <span>SS KESTREL · THE KESTREL SYSTEM</span></div>
+    <div id="hud-mission">EXPEDITION 1 — FIRST LIGHT</div>
+    <div class="stats">
+      <div class="stat"><label>CREDITS</label><div class="value" id="stat-credits">1,500</div></div>
+      <div class="stat"><label>FUEL</label><div class="value" id="stat-fuel">100</div></div>
+      <div class="stat"><label>CARGO</label><div class="value" id="stat-cargo">0 / 500</div></div>
+      <div class="stat"><label>SCIENCE</label><div class="value" id="stat-science">0</div></div>
+    </div>
+  </header>
+
+  <div id="discovery-banner"><span id="disc-tag">LOG #1</span><span id="disc-text"></span></div>
+
+  <main id="stage">
+    <aside id="map-panel">
+      <canvas id="map-canvas" width="240" height="240"></canvas>
+      <div id="hud-dest">AT AURELIA</div>
+      <div class="mapnums">
+        <div>DIST <b id="hud-dist">—</b></div>
+        <div>SPEED <b id="hud-speed">0.0 km/s</b></div>
+      </div>
+      <div id="hud-intel"></div>
+    </aside>
+
+    <section id="view-wrap">
+      <canvas id="gl"></canvas>
+      <div id="chart-overlay">
+        <h3>PLOTTED ROUTE</h3>
+        <ol id="chart-route"></ol>
+        <h3>SITE INTEL</h3>
+        <ul id="chart-intel"></ul>
+      </div>
+      <div id="decision-panel">
+        <div id="decision-title">ROUTE DECISION</div>
+        <div id="decision-a"></div>
+        <div id="decision-b"></div>
+        <div id="decision-margin"></div>
+      </div>
+      <div id="ledger-panel">
+        <h3>EXPEDITION LEDGER — THE WHOLE VOYAGE</h3>
+        <table><tbody id="ledger-body"></tbody></table>
+        <div class="ledger-totals">
+          <div class="t"><label>SCIENCE</label><div class="value" id="ledger-science">0</div></div>
+          <div class="t"><label>CREDITS</label><div class="value" id="ledger-credits">0</div></div>
+          <div class="t"><label>EXTRACTED</label><div class="value" id="ledger-cargo">0 units</div></div>
+          <div class="t"><label>SURVEYED</label><div class="value" id="ledger-surveyed">0 / 8</div></div>
+        </div>
+        <div id="mission-ladder"></div>
+        <div class="formula">Science = 150 x survey + 2 x unit extracted + 500 relic + 300 anomaly</div>
+      </div>
+    </section>
+
+    <aside id="log-panel">
+      <h3>DISCOVERY LOG</h3>
+      <ul id="log-list"></ul>
+    </aside>
+  </main>
+
+  <div id="counts-strip"></div>
+
+  <footer id="objective-bar">
+    <div id="objective"></div>
+    <div id="keys">1–9 fly · S scan · L land/stow · D drill · R home · M star chart · Space thrust</div>
+  </footer>
+</div>
+
+<script src="js/vendor/three.min.js"></script>
+<script src="js/rng.js"></script>
+<script src="js/system.js"></script>
+<script src="js/economy.js"></script>
+<script src="js/log.js"></script>
+<script src="js/scan.js"></script>
+<script src="js/ship.js"></script>
+<script src="js/rover.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/save.js"></script>
+<script src="js/feel.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/render.js"></script>
+<script src="js/staging.js"></script>
+<script src="js/main.js"></script>
+<script>SV.Main.boot();</script>
+</body>
+</html>

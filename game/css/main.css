@@ -1,0 +1,137 @@
+/* STARFALL VOYAGE — dark space theme. The readable layer is the design:
+   oversized figures, cyan-on-black panels, amber for decisions. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: #04060d;
+  color: #dff6ff;
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+}
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+/* ---- top bar ---- */
+#topbar {
+  height: 64px; flex: 0 0 64px;
+  display: flex; align-items: center; gap: 22px;
+  padding: 0 16px;
+  background: rgba(4, 10, 24, 0.92);
+  border-bottom: 1px solid #7df9ff;
+}
+.brand { font-size: 21px; font-weight: 800; letter-spacing: 1.5px; color: #ffffff; white-space: nowrap; }
+.brand span { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: 2px; color: #7df9ff; }
+#hud-mission { font-size: 15px; font-weight: 700; color: #ffd76a; letter-spacing: 0.6px; white-space: nowrap; }
+.stats { margin-left: auto; display: flex; gap: 26px; }
+.stat { text-align: right; }
+.stat label { display: block; font-size: 10px; letter-spacing: 2px; color: #7df9ff; }
+.stat .value { font-size: 30px; font-weight: 800; line-height: 1.05; color: #ffffff; font-variant-numeric: tabular-nums; }
+
+/* ---- discovery banner ---- */
+#discovery-banner {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 12px;
+  padding: 6px 16px;
+  background: rgba(30, 22, 4, 0.92);
+  border-bottom: 1px solid #ffd76a;
+  font-size: 17.5px; font-weight: 700; color: #ffe9b0;
+  white-space: nowrap; overflow: hidden;
+}
+#disc-tag { background: #ffd76a; color: #191104; border-radius: 4px; padding: 1px 8px; font-size: 14px; font-weight: 800; }
+
+/* ---- stage ---- */
+#stage { flex: 1 1 auto; display: flex; min-height: 0; }
+#map-panel {
+  flex: 0 0 264px; width: 264px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 10px;
+  background: rgba(4, 10, 24, 0.82);
+  border-right: 1px solid rgba(125, 249, 255, 0.5);
+}
+#map-panel.big { flex: 0 0 504px; width: 504px; }
+#map-canvas { border: 1px solid rgba(125, 249, 255, 0.35); border-radius: 8px; }
+#hud-dest { font-size: 16.5px; font-weight: 800; letter-spacing: 0.5px; color: #ffffff; text-align: center; }
+.mapnums { display: flex; gap: 18px; font-size: 13px; color: #9fd8e8; }
+.mapnums b { color: #ffffff; font-size: 15px; }
+#hud-intel { font-size: 13.5px; line-height: 1.45; color: #ffd76a; text-align: center; }
+
+#view-wrap { flex: 1 1 auto; position: relative; min-width: 0; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+#log-panel {
+  flex: 0 0 330px; width: 330px;
+  display: flex; flex-direction: column;
+  padding: 12px 14px;
+  background: rgba(4, 10, 24, 0.82);
+  border-left: 1px solid rgba(125, 249, 255, 0.5);
+  overflow: hidden;
+}
+#log-panel h3, #chart-overlay h3, #ledger-panel h3 {
+  font-size: 13px; letter-spacing: 2.5px; color: #7df9ff; margin-bottom: 8px;
+}
+#log-list { list-style: none; }
+#log-list li { font-size: 13.5px; line-height: 1.5; padding: 5px 0; border-bottom: 1px solid rgba(125, 249, 255, 0.14); }
+#log-list li .ln { color: #7dff9a; font-weight: 800; }
+#log-list li.dim { color: #7d93a8; }
+
+/* ---- chart overlay ---- */
+#chart-overlay {
+  position: absolute; top: 12px; right: 12px; width: 330px;
+  display: none;
+  background: rgba(4, 10, 24, 0.88);
+  border: 1px solid #7df9ff; border-radius: 10px;
+  padding: 12px 14px;
+}
+#chart-route { list-style: none; counter-reset: route; margin-bottom: 10px; }
+#chart-route li { font-size: 14.5px; font-weight: 700; padding: 2.5px 0; color: #ffffff; }
+#chart-intel { list-style: none; }
+#chart-intel li { font-size: 12.5px; line-height: 1.5; color: #c8ecff; }
+
+/* ---- route decision panel ---- */
+#decision-panel {
+  position: absolute; left: 12px; bottom: 12px; width: 452px;
+  display: none;
+  background: rgba(24, 16, 2, 0.9);
+  border: 1px solid #ffd76a; border-radius: 10px;
+  padding: 10px 14px;
+}
+#decision-title { font-size: 13px; font-weight: 800; letter-spacing: 1.6px; color: #ffd76a; margin-bottom: 5px; }
+#decision-a, #decision-b { font-size: 14.5px; line-height: 1.5; color: #ffe9b0; }
+#decision-a b, #decision-b b { color: #ffffff; }
+#decision-margin { margin-top: 5px; font-size: 15.5px; font-weight: 800; color: #7dff9a; letter-spacing: 0.4px; }
+
+/* ---- ledger ---- */
+#ledger-panel {
+  position: absolute; top: 12px; right: 12px; width: 660px; max-height: calc(100% - 24px);
+  display: none; overflow: hidden;
+  background: rgba(4, 10, 24, 0.9);
+  border: 1px solid #7df9ff; border-radius: 10px;
+  padding: 12px 16px;
+}
+#ledger-panel table { width: 100%; border-collapse: collapse; }
+#ledger-panel td { font-size: 12.5px; line-height: 1.42; padding: 2.5px 4px; border-bottom: 1px solid rgba(125, 249, 255, 0.12); vertical-align: top; }
+#ledger-panel td:first-child { color: #7dff9a; font-weight: 700; white-space: nowrap; }
+#ledger-panel td:last-child { text-align: right; color: #ffd76a; font-weight: 700; white-space: nowrap; }
+#ledger-panel tr.dim td { color: #7d93a8; font-style: italic; }
+.ledger-totals { display: flex; gap: 22px; margin: 10px 0 6px; }
+.ledger-totals .t label { display: block; font-size: 10px; letter-spacing: 2px; color: #7df9ff; }
+.ledger-totals .t .value { font-size: 24px; font-weight: 800; color: #ffffff; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#mission-ladder .rung { display: flex; justify-content: space-between; font-size: 13.5px; padding: 3px 0; border-top: 1px solid rgba(125, 249, 255, 0.14); }
+#mission-ladder .rung b { color: #7dff9a; }
+.formula { margin-top: 7px; font-size: 12.5px; color: #9fd8e8; }
+
+/* ---- counts strip + objective bar ---- */
+#counts-strip {
+  flex: 0 0 auto; display: none;
+  text-align: center;
+  padding: 6px 10px;
+  font-size: 16.5px; font-weight: 800; letter-spacing: 1.6px; color: #ffffff;
+  background: rgba(6, 24, 14, 0.92);
+  border-top: 1px solid #7dff9a; border-bottom: 1px solid #7dff9a;
+}
+#objective-bar {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 18px;
+  padding: 8px 16px;
+  background: rgba(4, 10, 24, 0.92);
+  border-top: 1px solid rgba(125, 249, 255, 0.5);
+}
+#objective { font-size: 15.5px; font-weight: 700; color: #ffffff; }
+#keys { margin-left: auto; font-size: 12.5px; color: #9fd8e8; white-space: nowrap; }
