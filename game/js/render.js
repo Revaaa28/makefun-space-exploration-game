@@ -12,6 +12,10 @@ SV.Render = (function () {
   // chart position is the centre, but the hull berths clear of the glow.
   var STATION_POS = { x: 14, y: 1.5, z: 0 };
 
+  // The lava's breathing range: cooling crust-orange to fresh-melt amber.
+  var LAVA_COOL = new THREE.Color(0xff4d12);
+  var LAVA_HOT = new THREE.Color(0xffa02a);
+
   function planetOf(id) { return SYS.byId(id); }
 
   function angleOf(id) { return R.angles[id]; }
@@ -71,7 +75,220 @@ SV.Render = (function () {
     beam.rotation.x = 0.2;
     beam.name = 'beam';
     rover.add(beam);
+
+    // The drill housing the beam fires from.
+    var housing = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.42, 0.62), darkMat);
+    housing.position.set(0, 0.05, 1.5);
+    rover.add(housing);
+
+    // Mast and sensor head — the rover's face: a post, a head, two eyes.
+    var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.95, 8), darkMat);
+    mast.position.set(0.45, 1.55, -0.5);
+    rover.add(mast);
+    var head = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.3, 0.36), darkMat);
+    head.position.set(0.45, 2.08, -0.5);
+    rover.add(head);
+    var eyeMat = new THREE.MeshBasicMaterial({ color: 0xbdf3ff });
+    [-0.13, 0.13].forEach(function (ex) {
+      var eye = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.04), eyeMat);
+      eye.position.set(0.45 + ex, 2.1, -0.3);
+      rover.add(eye);
+    });
+
+    // Headlights on the drill face.
+    var lampMat = new THREE.MeshBasicMaterial({ color: 0xfff2b0 });
+    [-0.72, 0.72].forEach(function (lx) {
+      var lamp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.15, 0.06), lampMat);
+      lamp.position.set(lx, 0.18, 1.52);
+      rover.add(lamp);
+    });
+
+    // A whip antenna with a small dish.
+    var whip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.85, 6), darkMat);
+    whip.position.set(-0.62, 1.45, -0.95);
+    rover.add(whip);
+    var dish = new THREE.Mesh(
+      new THREE.SphereGeometry(0.3, 12, 8, 0, Math.PI * 2, 0, 0.9),
+      new THREE.MeshStandardMaterial({ color: 0xd8dee8, roughness: 0.4, metalness: 0.5, side: THREE.DoubleSide })
+    );
+    dish.position.set(-0.62, 1.92, -0.95);
+    dish.rotation.x = -0.8;
+    rover.add(dish);
+
+    // Drill evidence at the beam's ground contact (rover-local (0, -0.95,
+    // 1.67), where the beam's axis crosses the surface): the dark bore it
+    // is cutting, a hot rim around the cut, sparks and dust while it runs.
+    var bore = new THREE.Mesh(
+      new THREE.CircleGeometry(0.62, 20),
+      new THREE.MeshBasicMaterial({ color: 0x120a05 })
+    );
+    bore.rotation.x = -Math.PI / 2;
+    bore.position.set(0, -0.935, 1.67);
+    rover.add(bore);
+    var rim = new THREE.Mesh(
+      new THREE.RingGeometry(0.62, 0.92, 20),
+      new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
+    );
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.set(0, -0.93, 1.67);
+    rim.name = 'boreRim';
+    rover.add(rim);
+
+    var sparkRng = SV.Rng.makeRng(53);
+    function sparkPoints(count, spread, rise, size, color, opacity, additive) {
+      var pos = new Float32Array(count * 3);
+      for (var i = 0; i < count; i++) {
+        var a = sparkRng.range(0, Math.PI * 2);
+        var d = sparkRng.range(0, spread);
+        pos[i * 3] = Math.cos(a) * d;
+        pos[i * 3 + 1] = sparkRng.range(0, rise);
+        pos[i * 3 + 2] = Math.sin(a) * d;
+      }
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      var pts = new THREE.Points(geo, new THREE.PointsMaterial({
+        color: color, size: size, transparent: true, opacity: opacity,
+        depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending
+      }));
+      pts.position.set(0, -0.9, 1.67);
+      return pts;
+    }
+    var sparks = sparkPoints(46, 0.55, 0.85, 0.16, 0xffc46b, 0.95, true);
+    sparks.name = 'sparks';
+    rover.add(sparks);
+    var dust = sparkPoints(30, 1.25, 0.5, 0.3, 0xc9a184, 0.26, false);
+    dust.name = 'dust';
+    rover.add(dust);
+
+    // The ore pile beside the rover: a heap and loose chunks of what the
+    // drill has already pulled out of the ground. frame() scales it by
+    // the rover's real extractedHere, so the pile is the tally.
+    var oreMat = new THREE.MeshStandardMaterial({ color: 0xbb844e, roughness: 0.34, metalness: 0.8, emissive: 0x2a1406 });
+    var pile = new THREE.Group();
+    pile.position.set(2.75, -0.95, 1.05);
+    var heap = new THREE.Mesh(new THREE.ConeGeometry(1.18, 0.95, 12), oreMat);
+    heap.position.y = 0.42;
+    pile.add(heap);
+    var chunkRng = SV.Rng.makeRng(67);
+    for (var ci = 0; ci < 6; ci++) {
+      var chunk = new THREE.Mesh(new THREE.IcosahedronGeometry(chunkRng.range(0.16, 0.34), 0), oreMat);
+      var ca = chunkRng.range(0, Math.PI * 2);
+      var cd = chunkRng.range(0.55, 1.15);
+      chunk.position.set(Math.cos(ca) * cd, 0.14, Math.sin(ca) * cd);
+      chunk.rotation.set(chunkRng.range(0, 3), chunkRng.range(0, 3), 0);
+      pile.add(chunk);
+    }
+    var topChunk = new THREE.Mesh(new THREE.IcosahedronGeometry(0.26, 0), oreMat);
+    topChunk.position.set(0.15, 0.92, 0.1);
+    pile.add(topChunk);
+    pile.name = 'orePile';
+    rover.add(pile);
     return rover;
+  }
+
+  // The parked-ship kit: canopy, tail fins, engine glow, nav lights and
+  // landing struts. It rides on the ship but only shows on the ground —
+  // in flight the ship keeps exactly the silhouette it always had.
+  function buildParkKit() {
+    var kit = new THREE.Group();
+    var darkMat = new THREE.MeshStandardMaterial({ color: 0x10151f, roughness: 0.18, metalness: 0.7 });
+    var trimMat = new THREE.MeshStandardMaterial({ color: 0xffb02e, roughness: 0.5, metalness: 0.4 });
+    var canopy = new THREE.Mesh(new THREE.SphereGeometry(0.44, 14, 10), darkMat);
+    canopy.scale.set(1, 0.55, 1.7);
+    canopy.position.set(0, 0.58, 1.05);
+    kit.add(canopy);
+    [-1, 1].forEach(function (s) {
+      var fin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.95, 0.72), trimMat);
+      fin.position.set(s * 0.74, 0.52, -1.32);
+      fin.rotation.z = -s * 0.45;
+      kit.add(fin);
+      var glowDisc = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.25, 0.1, 12),
+        new THREE.MeshBasicMaterial({ color: 0x7df9ff })
+      );
+      glowDisc.rotation.x = Math.PI / 2;
+      glowDisc.position.set(s * 0.42, 0, -1.64);
+      kit.add(glowDisc);
+      var strut = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.06, 8), darkMat);
+      strut.position.set(s * 0.8, -0.88, 0.35);
+      strut.rotation.z = s * 0.4;
+      kit.add(strut);
+      var pad = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.09, 10), darkMat);
+      pad.position.set(s * 1.0, -1.36, 0.35);
+      kit.add(pad);
+    });
+    var navL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff2a2a }));
+    navL.position.set(-2.2, 0.05, -0.7);
+    kit.add(navL);
+    var navR = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshBasicMaterial({ color: 0x2aff5a }));
+    navR.position.set(2.2, 0.05, -0.7);
+    kit.add(navR);
+    kit.visible = false;
+    return kit;
+  }
+
+  // Procedural regolith: a light, cracked canvas texture the ground
+  // material multiplies by the landed world's own colour, so every
+  // surface is tinted by its planet and none of them is a flat fill.
+  function groundTexture() {
+    var cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 512;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#d9d9d9';
+    ctx.fillRect(0, 0, 512, 512);
+    var rng = SV.Rng.makeRng(41);
+    // Soft tonal blotches.
+    for (var i = 0; i < 420; i++) {
+      var g = 165 + Math.floor(rng.range(0, 70));
+      ctx.fillStyle = 'rgba(' + g + ',' + g + ',' + g + ',0.16)';
+      ctx.beginPath();
+      ctx.arc(rng.range(0, 512), rng.range(0, 512), rng.range(6, 42), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Cracks: seeded random walks that branch as they thin.
+    ctx.strokeStyle = 'rgba(52,52,52,0.85)';
+    ctx.lineCap = 'round';
+    function crack(x, y, ang, len, w) {
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      var steps = Math.floor(len / 14);
+      for (var s = 0; s < steps; s++) {
+        ang += rng.range(-0.5, 0.5);
+        x += Math.cos(ang) * 14;
+        y += Math.sin(ang) * 14;
+        ctx.lineTo(x, y);
+        if (w > 1.2 && rng.next() < 0.16) {
+          crack(x, y, ang + rng.range(0.6, 1.1) * (rng.next() < 0.5 ? 1 : -1), len * 0.45, w * 0.6);
+        }
+      }
+      ctx.stroke();
+    }
+    for (var c = 0; c < 30; c++) {
+      crack(rng.range(0, 512), rng.range(0, 512), rng.range(0, Math.PI * 2), rng.range(60, 190), rng.range(1.4, 3.2));
+    }
+    var tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(7, 7);
+    return tex;
+  }
+
+  // One lava channel: a dark crust ribbon with a molten core ribbon
+  // riding in it, both flattened tubes along the same curve.
+  function lavaChannel(points, lavaMat, crustMat) {
+    var grp = new THREE.Group();
+    var curve = new THREE.CatmullRomCurve3(points.map(function (p) {
+      return new THREE.Vector3(p[0], 0, p[1]);
+    }));
+    var crust = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.95, 8), crustMat);
+    crust.scale.y = 0.16;
+    crust.position.y = 0.02;
+    grp.add(crust);
+    var lava = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.52, 8), lavaMat);
+    lava.scale.y = 0.2;
+    lava.position.y = 0.1;
+    grp.add(lava);
+    return grp;
   }
 
   function init(g) {
@@ -166,6 +383,8 @@ SV.Render = (function () {
     groups.aurelia = station;
 
     var ship = buildShip();
+    var parkKit = buildParkKit();
+    ship.add(parkKit);
     scene.add(ship);
     var rover = buildRover();
     rover.visible = false;
@@ -173,7 +392,9 @@ SV.Render = (function () {
 
     // Surface terrain: a disc and a ring of rocks, shown only landed.
     var terrain = new THREE.Group();
-    var groundMat = new THREE.MeshStandardMaterial({ color: 0x4a3428, roughness: 1 });
+    var groundTex = groundTexture();
+    groundTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    var groundMat = new THREE.MeshStandardMaterial({ color: 0x4a3428, roughness: 1, map: groundTex, bumpMap: groundTex, bumpScale: 0.4 });
     var ground = new THREE.Mesh(new THREE.CircleGeometry(60, 36), groundMat);
     ground.rotation.x = -Math.PI / 2;
     terrain.add(ground);
@@ -187,6 +408,58 @@ SV.Render = (function () {
       rock.rotation.set(rockRng.range(0, 3), rockRng.range(0, 3), 0);
       terrain.add(rock);
     }
+    // Near rocks, close enough to read in the landed frame.
+    var nearRng = SV.Rng.makeRng(31);
+    for (var nr = 0; nr < 16; nr++) {
+      var nrock = new THREE.Mesh(new THREE.IcosahedronGeometry(nearRng.range(0.3, 0.95), 0), rockMat);
+      var na = nearRng.range(0, Math.PI * 2);
+      var nd = nearRng.range(6, 19);
+      nrock.position.set(Math.cos(na) * nd, nearRng.range(0.1, 0.3), Math.sin(na) * nd);
+      nrock.rotation.set(nearRng.range(0, 3), nearRng.range(0, 3), 0);
+      terrain.add(nrock);
+    }
+    // Ore glints: small bright mineral teeth in the regolith, lit with
+    // the landed world's own colour (frame() sets the emissive).
+    var glintMat = new THREE.MeshStandardMaterial({ color: 0x444a55, roughness: 0.3, metalness: 0.8, emissive: 0xff5a2a, emissiveIntensity: 0.85 });
+    var glintGeo = new THREE.TetrahedronGeometry(0.17);
+    var glintRng = SV.Rng.makeRng(23);
+    for (var gi = 0; gi < 42; gi++) {
+      var glint = new THREE.Mesh(glintGeo, glintMat);
+      var ga = glintRng.range(0, Math.PI * 2);
+      var gd = glintRng.range(3.5, 30);
+      glint.position.set(Math.cos(ga) * gd, 0.12, Math.sin(ga) * gd);
+      glint.rotation.set(glintRng.range(0, 3), glintRng.range(0, 3), glintRng.range(0, 3));
+      var gs = glintRng.range(0.6, 1.7);
+      glint.scale.set(gs, gs, gs);
+      terrain.add(glint);
+    }
+    // Lava channels: molten runs in dark crust, with a warm light over
+    // the near one. Shown only where the world's hazard says they run
+    // (frame() decides) — Veskar's frame already prints "Lava flows".
+    var lavaMat = new THREE.MeshBasicMaterial({ color: 0xff5a1a });
+    var crustMat = new THREE.MeshStandardMaterial({ color: 0x2e160b, roughness: 1 });
+    var lava = new THREE.Group();
+    lava.add(lavaChannel([[-5, 11], [3, 8.2], [9.5, 9.8], [17, 7]], lavaMat, crustMat));
+    lava.add(lavaChannel([[-17, -2], [-8, -5.5], [0, -4.2], [8, -6.5], [16, -4]], lavaMat, crustMat));
+    var lavaLight = new THREE.PointLight(0xff6a2a, 1.1, 34, 0);
+    lavaLight.position.set(2, 3, 6);
+    lava.add(lavaLight);
+    lava.visible = false;
+    terrain.add(lava);
+    // The rover's tread marks, trailing behind it along its heading
+    // (the rover sits at the terrain origin, turned 0.7 like frame()).
+    var trackMat = new THREE.MeshBasicMaterial({ color: 0x180d06, transparent: true, opacity: 0.46, depthWrite: false });
+    var tracks = new THREE.Group();
+    tracks.rotation.y = 0.7;
+    [-1.05, 1.05].forEach(function (sideX) {
+      for (var seg = 0; seg < 7; seg++) {
+        var tread = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 1.25), trackMat);
+        tread.rotation.x = -Math.PI / 2;
+        tread.position.set(sideX, 0.02, -2.2 - seg * 1.65);
+        tracks.add(tread);
+      }
+    });
+    terrain.add(tracks);
     terrain.visible = false;
     scene.add(terrain);
 
@@ -204,6 +477,9 @@ SV.Render = (function () {
       angles: angles, groups: groups, ship: ship, rover: rover,
       terrain: terrain, groundMat: groundMat, scanRing: scanRing,
       flame: ship.getObjectByName('flame'), beam: rover.getObjectByName('beam'),
+      parkKit: parkKit, lava: lava, lavaMat: lavaMat, glintMat: glintMat,
+      sparks: rover.getObjectByName('sparks'), dust: rover.getObjectByName('dust'),
+      boreRim: rover.getObjectByName('boreRim'), orePile: rover.getObjectByName('orePile'),
       w: 0, h: 0
     };
   }
@@ -246,6 +522,26 @@ SV.Render = (function () {
       R.rover.rotation.y = 0.7;
       R.rover.visible = true;
       R.beam.visible = g.beamOn || g.rover.drillOn;
+      // The surface dressing: the parked kit on the ship, lava only on
+      // worlds whose hazard runs it, glints in the world's own colour,
+      // drill sparks while the beam cuts, and the ore pile scaled by
+      // what the rover has really extracted here.
+      R.parkKit.visible = true;
+      R.lava.visible = lp.hazard === 'Lava flows';
+      if (R.lava.visible) {
+        R.lavaMat.color.lerpColors(LAVA_COOL, LAVA_HOT, SV.Feel.pulse(t, 0.7));
+      }
+      R.glintMat.emissive.setHex(lp.color);
+      var drilling = g.beamOn || g.rover.drillOn;
+      R.sparks.visible = drilling;
+      R.dust.visible = drilling;
+      if (drilling) {
+        R.sparks.material.opacity = 0.6 + 0.4 * SV.Feel.pulse(t, 9);
+        R.sparks.rotation.y = t * 1.6;
+        R.boreRim.material.opacity = 0.35 + 0.3 * SV.Feel.pulse(t, 2.2);
+      }
+      var pileScale = 0.35 + 0.65 * Math.min(1, g.rover.extractedHere / 90);
+      R.orePile.scale.set(pileScale, pileScale, pileScale);
       ship.position.set(tx - 8, 1.4, tz - 4.5);
       ship.rotation.set(0, 0.7, 0);
       flame.visible = false;
@@ -255,6 +551,7 @@ SV.Render = (function () {
     } else {
       R.terrain.visible = false;
       R.rover.visible = false;
+      R.parkKit.visible = false;
       var base;
       if (g.ship.target) {
         var a = worldPos(planetOf(g.ship.at));
