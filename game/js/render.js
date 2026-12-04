@@ -326,6 +326,15 @@ SV.Render = (function () {
     var glow = new THREE.Mesh(new THREE.SphereGeometry(7.2, 24, 18), new THREE.MeshBasicMaterial({ color: 0xffbf3f, transparent: true, opacity: 0.35 }));
     scene.add(glow);
 
+    // A lone moon for the landed sky: small, pale and far away — a body
+    // that belongs in the sky, never on the ground. Hidden everywhere
+    // except the landed scene, where frame() hangs it high over the
+    // horizon in the camera's line of sight.
+    var moon = new THREE.Mesh(new THREE.SphereGeometry(11, 24, 18), new THREE.MeshBasicMaterial({ color: 0xdfe9f5, fog: false }));
+    moon.visible = false;
+    scene.add(moon);
+    var orbitLines = [];
+
     // Planet angles: Aurelia holds angle 0; the rest fan out seeded.
     var angles = { aurelia: 0 };
     for (var j = 1; j < SYS.PLANETS.length; j++) {
@@ -369,6 +378,7 @@ SV.Render = (function () {
         new THREE.LineBasicMaterial({ color: 0x2a4a6e, transparent: true, opacity: 0.8 })
       );
       scene.add(line);
+      orbitLines.push(line);
     });
 
     // Aurelia station: core, ring and dock arms, berthed off the star.
@@ -475,6 +485,7 @@ SV.Render = (function () {
     R = {
       renderer: renderer, scene: scene, camera: camera, canvas: canvas,
       angles: angles, groups: groups, ship: ship, rover: rover,
+      sun: sun, glow: glow, moon: moon, orbitLines: orbitLines,
       terrain: terrain, groundMat: groundMat, scanRing: scanRing,
       flame: ship.getObjectByName('flame'), beam: rover.getObjectByName('beam'),
       parkKit: parkKit, lava: lava, lavaMat: lavaMat, glintMat: glintMat,
@@ -517,6 +528,18 @@ SV.Render = (function () {
       var tz = c.z + (c.z / len) * 34;
       R.terrain.position.set(tx, 0, tz);
       R.terrain.visible = true;
+      // Standing on a world, the system's other bodies leave the
+      // ground: from this low camera the world spheres and the star
+      // all sit in the surface plane and read as domes sunk into the
+      // rock — planets do not rest on terrain. Hide them and their
+      // orbit lines; the only body in this sky is the moon, hung high
+      // and far away in the camera's line of sight.
+      for (var gid in R.groups) R.groups[gid].visible = false;
+      R.sun.visible = false;
+      R.glow.visible = false;
+      R.orbitLines.forEach(function (l) { l.visible = false; });
+      R.moon.position.set(tx - 195, 34, tz - 228);
+      R.moon.visible = true;
       R.groundMat.color.setHex(lp.color).multiplyScalar(0.32);
       R.rover.position.set(tx, 0.95, tz);
       R.rover.rotation.y = 0.7;
@@ -552,6 +575,13 @@ SV.Render = (function () {
       R.terrain.visible = false;
       R.rover.visible = false;
       R.parkKit.visible = false;
+      // Back in space: every world, the star and the orbit lines are
+      // in their element again, and the landed sky's moon goes away.
+      for (var gid2 in R.groups) R.groups[gid2].visible = true;
+      R.sun.visible = true;
+      R.glow.visible = true;
+      R.orbitLines.forEach(function (l) { l.visible = true; });
+      R.moon.visible = false;
       var base;
       if (g.ship.target) {
         var a = worldPos(planetOf(g.ship.at));
